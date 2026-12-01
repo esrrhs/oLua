@@ -148,6 +148,9 @@ func TestSafePassesActuallyTransform(t *testing.T) {
 		mask int
 	}{
 		{"private_tables", 8}, {"private_tables", 16}, {"private_zero_trip", 8}, {"private_loops", 8}, {"private_constructor", 2}, {"dce_scope", 1},
+		{"private_break", 8}, {"private_break", 16}, {"private_floor", 8}, {"private_floor", 16},
+		{"private_helper", 8}, {"private_helper", 16}, {"private_print_field", 8}, {"private_print_field", 16},
+		{"private_break_floor", 8}, {"private_break_floor", 16},
 	} {
 		t.Run(tc.file+fmt.Sprint(tc.mask), func(t *testing.T) {
 			source, err := os.ReadFile("testdata/semantic/" + tc.file + ".lua")
@@ -159,6 +162,45 @@ func TestSafePassesActuallyTransform(t *testing.T) {
 				t.Fatal("expected proven-safe optimization", got)
 			}
 		})
+	}
+}
+
+func TestSafePassesDoNotTransformEscapes(t *testing.T) {
+	files := []string{
+		"private_escape_call", "private_escape_nested", "private_escape_method",
+		"private_escape_closure", "private_escape_metatable", "private_escape_write",
+		"private_escape_store",
+	}
+	for _, file := range files {
+		t.Run(file, func(t *testing.T) {
+			source, err := os.ReadFile("testdata/semantic/" + file + ".lua")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := optimizeSource(t, string(source), 31)
+			if got != string(source) || strings.Contains(got, "-- opt by oLua") {
+				t.Fatal("escaped private table must not be rewritten", got)
+			}
+		})
+	}
+}
+
+func TestEscapeAnalysisWorkloads(t *testing.T) {
+	config, err := os.ReadFile("testdata/bench/config_reduce.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := optimizeSource(t, string(config), 31)
+	if got == string(config) || !strings.Contains(got, "-- opt by oLua") {
+		t.Fatal("config_reduce should still optimize", got)
+	}
+	invoice, err := os.ReadFile("testdata/bench/invoice_batch.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = optimizeSource(t, string(invoice), 31)
+	if got != string(invoice) || strings.Contains(got, "-- opt by oLua") {
+		t.Fatal("invoice_batch must stay unchanged", got)
 	}
 }
 

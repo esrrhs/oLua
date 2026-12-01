@@ -114,10 +114,6 @@ func tryHoistFromLoop(loopStmt ast.Stmt, body []ast.Stmt, reevalExprs []ast.Expr
 		if stmtContainsWrite(loopStmt, path) {
 			continue
 		}
-		// Conservative v1: any non-pure call in body or reeval exprs blocks hoist.
-		if licmHasImpureCall(body) || exprsHaveImpureCall(reevalExprs) {
-			continue
-		}
 		cands = append(cands, cand{path: path, count: n})
 	}
 	if len(cands) == 0 {
@@ -155,10 +151,16 @@ func loopHasGotoOrLabel(block []ast.Stmt) bool {
 		if n == nil || found {
 			return
 		}
-		switch n.(type) {
+		switch e := n.(type) {
 		case *ast.FuncDecl:
 			*ok = false
-		case *ast.Goto, *ast.Label:
+		case *ast.Goto:
+			if e.IsBreak && e.Label == "break" {
+				return
+			}
+			found = true
+			*ok = false
+		case *ast.Label:
 			found = true
 			*ok = false
 		}
@@ -170,65 +172,6 @@ func loopHasGotoOrLabel(block []ast.Stmt) bool {
 		}
 	}
 	return false
-}
-
-func licmHasImpureCall(block []ast.Stmt) bool {
-	found := false
-	f := lua_visitor{f: func(n ast.Node, ok *bool) {
-		if n == nil || found {
-			return
-		}
-		switch e := n.(type) {
-		case *ast.FuncDecl:
-			*ok = false
-		case *ast.FuncCall:
-			name, nameOk := getFuncCallName(e)
-			if !nameOk || !isPureFunction(name) {
-				found = true
-				*ok = false
-			}
-		}
-	}}
-	for _, stmt := range block {
-		ast.Walk(&f, stmt)
-		if found {
-			return true
-		}
-	}
-	return false
-}
-
-func exprsHaveImpureCall(exprs []ast.Expr) bool {
-	for _, expr := range exprs {
-		if exprHasImpureCall(expr) {
-			return true
-		}
-	}
-	return false
-}
-
-func exprHasImpureCall(expr ast.Expr) bool {
-	if expr == nil {
-		return false
-	}
-	found := false
-	f := lua_visitor{f: func(n ast.Node, ok *bool) {
-		if n == nil || found {
-			return
-		}
-		switch e := n.(type) {
-		case *ast.FuncDecl:
-			*ok = false
-		case *ast.FuncCall:
-			name, nameOk := getFuncCallName(e)
-			if !nameOk || !isPureFunction(name) {
-				found = true
-				*ok = false
-			}
-		}
-	}}
-	ast.Walk(&f, expr)
-	return found
 }
 
 // countLicmBodyReads counts static dotted path reads in the loop body and

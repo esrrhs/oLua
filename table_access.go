@@ -575,8 +575,13 @@ func stmtContainsWrite(stmt ast.Stmt, target string) bool {
 		if blockContainsWrite(s.Block, target) {
 			return true
 		}
-	case *ast.Goto, *ast.Label:
-		// 控制流跳转：保守处理为写
+	case *ast.Goto:
+		// Real goto/labels can skip writes; break is not a table write.
+		if s.IsBreak && s.Label == "break" {
+			return false
+		}
+		return true
+	case *ast.Label:
 		return true
 	}
 	return false

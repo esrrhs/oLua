@@ -21,11 +21,15 @@
 快照；不能证明安全的场景跳过，不能凭路径未写或“纯函数名字”推断安全。
 
 - **table access / LICM**：仅处理函数最外层新建、纯字面量、不可变的私有
-  local 表，且所有路径及中间表都已知存在。含调用、外部输入/闭包、表写、
-  遮蔽、泛型迭代器等场景不处理。缓存声明支配所有使用点；零次循环也不
-  提前触发 nil 错误或 `__index`。阈值分别是
-  `-opt_table_access_threshold` / `-opt_licm_threshold`，默认及最小值均为 2。
-  旧 `pure_funcs` / `_G` 参数保留兼容，但不能绕过安全证明。
+  local 表，且所有路径及中间表都已知存在。逃逸按语句判断：把该表或嵌套
+  表传入调用/方法、存起来、写入、被闭包捕获，或对表本身做 `#cfg` 这类
+  可能触发元方法的运算，会取消这张表的证明。无关的 `break`、标量运算，
+  以及只接收已证明标量的调用（如 `math.floor(sum)`、`helper(sum)`、
+  `print(cfg.weight.x)`）不会让整函数放弃。真正的 `goto`/标签仍整函数跳过。
+  不靠函数名白名单判断纯度。参数/全局表、遮蔽、无法分类的语句不处理。
+  缓存声明支配所有使用点；零次循环也不提前触发 nil 错误或 `__index`。
+  阈值分别是 `-opt_table_access_threshold` / `-opt_licm_threshold`，默认及
+  最小值均为 2。旧 `pure_funcs` / `_G` 参数保留兼容，但不能绕过安全证明。
 - **constructor**：只合并新建 local 表后的相邻、独立单行、纯字面量写入；
   不跨越语句，不合并 RHS 调用/变量读取、全局/字段目标或数值/序列 key。
 - **global / library localize**：单独开 `-opt_localize_globals` 现在会保守跳过。

@@ -27,9 +27,15 @@ Only function bodies are optimized; top-level chunks are not rewritten.
 
 - Tables are fresh, literal-only locals in the function's outer block.
 - All accessed fields and intermediate tables are known to exist.
-- No calls, captured variables, nested closures, generic iterators, table writes,
-  unknown inputs, or shadowing are accepted. Tables cannot escape to calls/stores
-  before caching; returning them at function exit is allowed.
+- The table must stay immutable and must not escape: it cannot be passed to a
+  call or method, stored, written, captured by a nested function, or used in a
+  metamethod-capable operation such as `#cfg`. Returning it at function exit is
+  allowed. Unrelated `break`, scalar operations, and calls that only receive
+  proven scalars (for example `math.floor(sum)`, `helper(sum)`, or
+  `print(cfg.weight.x)`) do not drop the proof. A real `goto` or label still
+  skips the whole function. Parameter/global tables, shadowing, and unknown
+  statements that cannot be classified are not accepted. Escape is not decided
+  by a function-name purity whitelist.
 - Cache declarations dominate their uses. Dotted paths must be editable as code
   tokens; inline/multiline-string cases are conservatively skipped.
 - This makes speculative reads safe even for a zero-trip loop: there is no nil
