@@ -25,7 +25,7 @@ var opt_const_fold = flag.Bool("opt_const_fold", false, "Constant folding and if
 var unsafe_assume_static_globals = flag.Bool("unsafe_assume_static_globals", false, "UNSAFE: assume a stable plain _ENV, libraries and global functions with no rebinding or lookup effects")
 var opt_localize_globals = flag.Bool("opt_localize_globals", false, "Localize frequently used globals/library functions")
 var opt_localize_globals_threshold = flag.Int("opt_localize_globals_threshold", 2, "Minimum read count to trigger localize globals optimization")
-var opt_licm = flag.Bool("opt_licm", false, "Loop-invariant code motion for proven private immutable table paths")
+var opt_licm = flag.Bool("opt_licm", false, "Loop-invariant code motion for proven private immutable table paths and hoistable loop-local literal constructors")
 var opt_licm_threshold = flag.Int("opt_licm_threshold", 2, "Minimum body read count to trigger LICM (clamped to >= 2)")
 
 var has_opt bool

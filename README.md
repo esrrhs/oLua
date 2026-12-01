@@ -62,6 +62,14 @@ retained for CLI compatibility; they do **not** bypass the new proof.
 Both read thresholds default to 2 and are clamped to at least 2:
 `-opt_table_access_threshold`, `-opt_licm_threshold`.
 
+`-opt_licm` can also hoist a loop-body `local record={...}` literal that does
+not escape (no store, call, alias, identity/`rawequal`/`==`, mutation, or
+capture). The constructor is moved immediately before the loop header; scalar
+field reads of that root in the loop are then cached with threshold 1. Merged
+`-- opt by oLua` constructors are accepted. An empty `local record={}` followed
+by field writes is not hoisted unless `-opt_table_constructor` has already
+merged them. Constructors inside `if`/nested blocks are not hoisted.
+
 ### Table constructors
 
 `-opt_table_constructor` merges only adjacent, standalone, literal-only writes

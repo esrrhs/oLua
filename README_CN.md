@@ -30,6 +30,10 @@
   缓存声明支配所有使用点；零次循环也不提前触发 nil 错误或 `__index`。
   阈值分别是 `-opt_table_access_threshold` / `-opt_licm_threshold`，默认及
   最小值均为 2。旧 `pure_funcs` / `_G` 参数保留兼容，但不能绕过安全证明。
+  `-opt_licm` 还会把循环体里不逃逸的 `local record={...}` 字面量表提到循环
+  头前，并对该表在循环内的标量字段读按阈值 1 做缓存。已合并并带
+  `-- opt by oLua` 标记的构造器也可外提；未先开构造合并时，空表加后续写入
+  不会外提。`if`/嵌套块里的构造器不外提。
 - **constructor**：只合并新建 local 表后的相邻、独立单行、纯字面量写入；
   不跨越语句，不合并 RHS 调用/变量读取、全局/字段目标或数值/序列 key。
 - **global / library localize**：单独开 `-opt_localize_globals` 现在会保守跳过。

@@ -8,8 +8,9 @@ import (
 	"github.com/milochristiansen/lua/ast"
 )
 
-// opt_func_licm performs loop-invariant code motion (v1) on a function.
-// One hoist per round: insert a local before the loop header and rewrite body reads.
+// opt_func_licm performs loop-invariant code motion on a function.
+// One hoist per round: first a loop-local private literal constructor, otherwise
+// a proven field path. Insert locals before the loop header and rewrite body reads.
 func opt_func_licm(func_decl *ast.FuncDecl) {
 	if has_opt {
 		return
@@ -37,17 +38,26 @@ func tryLicmInBlock(block []ast.Stmt, func_decl *ast.FuncDecl, threshold int) {
 		}
 		switch s := stmt.(type) {
 		case *ast.WhileLoop:
+			if tryHoistCtorFromLoop(s, s.Block, nil, func_decl, nil) {
+				return
+			}
 			if tryHoistFromLoop(s, s.Block, []ast.Expr{s.Cond}, nil, func_decl, threshold) {
 				return
 			}
 			tryLicmInBlock(s.Block, func_decl, threshold)
 		case *ast.RepeatUntilLoop:
+			if tryHoistCtorFromLoop(s, s.Block, nil, func_decl, []ast.Expr{s.Cond}) {
+				return
+			}
 			if tryHoistFromLoop(s, s.Block, []ast.Expr{s.Cond}, nil, func_decl, threshold) {
 				return
 			}
 			tryLicmInBlock(s.Block, func_decl, threshold)
 		case *ast.ForLoopNumeric:
 			binders := map[string]bool{s.Counter: true}
+			if tryHoistCtorFromLoop(s, s.Block, binders, func_decl, nil) {
+				return
+			}
 			if tryHoistFromLoop(s, s.Block, nil, binders, func_decl, threshold) {
 				return
 			}
@@ -56,6 +66,9 @@ func tryLicmInBlock(block []ast.Stmt, func_decl *ast.FuncDecl, threshold int) {
 			binders := make(map[string]bool)
 			for _, name := range s.Locals {
 				binders[name] = true
+			}
+			if tryHoistCtorFromLoop(s, s.Block, binders, func_decl, nil) {
+				return
 			}
 			if tryHoistFromLoop(s, s.Block, nil, binders, func_decl, threshold) {
 				return

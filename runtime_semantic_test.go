@@ -151,6 +151,7 @@ func TestSafePassesActuallyTransform(t *testing.T) {
 		{"private_break", 8}, {"private_break", 16}, {"private_floor", 8}, {"private_floor", 16},
 		{"private_helper", 8}, {"private_helper", 16}, {"private_print_field", 8}, {"private_print_field", 16},
 		{"private_break_floor", 8}, {"private_break_floor", 16},
+		{"ctor_hoist_basic", 8}, {"ctor_hoist_zero_trip", 8}, {"ctor_hoist_print_field", 8},
 	} {
 		t.Run(tc.file+fmt.Sprint(tc.mask), func(t *testing.T) {
 			source, err := os.ReadFile("testdata/semantic/" + tc.file + ".lua")
@@ -170,6 +171,9 @@ func TestSafePassesDoNotTransformEscapes(t *testing.T) {
 		"private_escape_call", "private_escape_nested", "private_escape_method",
 		"private_escape_closure", "private_escape_metatable", "private_escape_write",
 		"private_escape_store",
+		"ctor_hoist_rawequal", "ctor_hoist_eq", "ctor_hoist_alias", "ctor_hoist_call",
+		"ctor_hoist_store", "ctor_hoist_closure", "ctor_hoist_mutate", "ctor_hoist_in_if",
+		"ctor_hoist_hash", "ctor_hoist_method",
 	}
 	for _, file := range files {
 		t.Run(file, func(t *testing.T) {
@@ -202,6 +206,12 @@ func TestEscapeAnalysisWorkloads(t *testing.T) {
 	if got != string(invoice) || strings.Contains(got, "-- opt by oLua") {
 		t.Fatal("invoice_batch must stay unchanged", got)
 	}
+	records, err := os.ReadFile("testdata/bench/constructor_records.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = optimizeSource(t, string(records), 31)
+	assertConstructorRecordsHoisted(t, got)
 }
 
 func TestStaticEnvironmentLocalizationContract(t *testing.T) {
