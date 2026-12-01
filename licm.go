@@ -9,8 +9,9 @@ import (
 )
 
 // opt_func_licm performs loop-invariant code motion on a function.
-// One hoist per round: first a loop-local private literal constructor, otherwise
-// a proven field path. Insert locals before the loop header and rewrite body reads.
+// One rewrite per round: first a loop-local private literal constructor hoist,
+// then in-loop field caches for a private constructor that cannot be hoisted,
+// otherwise a proven outer field path. Hoists insert before the loop header.
 func opt_func_licm(func_decl *ast.FuncDecl) {
 	if has_opt {
 		return
@@ -41,12 +42,18 @@ func tryLicmInBlock(block []ast.Stmt, func_decl *ast.FuncDecl, threshold int) {
 			if tryHoistCtorFromLoop(s, s.Block, nil, func_decl, nil) {
 				return
 			}
+			if tryCacheLoopCtorFields(s, s.Block, nil, func_decl, nil, threshold) {
+				return
+			}
 			if tryHoistFromLoop(s, s.Block, []ast.Expr{s.Cond}, nil, func_decl, threshold) {
 				return
 			}
 			tryLicmInBlock(s.Block, func_decl, threshold)
 		case *ast.RepeatUntilLoop:
 			if tryHoistCtorFromLoop(s, s.Block, nil, func_decl, []ast.Expr{s.Cond}) {
+				return
+			}
+			if tryCacheLoopCtorFields(s, s.Block, nil, func_decl, []ast.Expr{s.Cond}, threshold) {
 				return
 			}
 			if tryHoistFromLoop(s, s.Block, []ast.Expr{s.Cond}, nil, func_decl, threshold) {
@@ -56,6 +63,9 @@ func tryLicmInBlock(block []ast.Stmt, func_decl *ast.FuncDecl, threshold int) {
 		case *ast.ForLoopNumeric:
 			binders := map[string]bool{s.Counter: true}
 			if tryHoistCtorFromLoop(s, s.Block, binders, func_decl, nil) {
+				return
+			}
+			if tryCacheLoopCtorFields(s, s.Block, binders, func_decl, nil, threshold) {
 				return
 			}
 			if tryHoistFromLoop(s, s.Block, nil, binders, func_decl, threshold) {
@@ -68,6 +78,9 @@ func tryLicmInBlock(block []ast.Stmt, func_decl *ast.FuncDecl, threshold int) {
 				binders[name] = true
 			}
 			if tryHoistCtorFromLoop(s, s.Block, binders, func_decl, nil) {
+				return
+			}
+			if tryCacheLoopCtorFields(s, s.Block, binders, func_decl, nil, threshold) {
 				return
 			}
 			if tryHoistFromLoop(s, s.Block, nil, binders, func_decl, threshold) {

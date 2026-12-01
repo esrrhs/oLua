@@ -152,6 +152,7 @@ func TestSafePassesActuallyTransform(t *testing.T) {
 		{"private_helper", 8}, {"private_helper", 16}, {"private_print_field", 8}, {"private_print_field", 16},
 		{"private_break_floor", 8}, {"private_break_floor", 16},
 		{"ctor_hoist_basic", 8}, {"ctor_hoist_zero_trip", 8}, {"ctor_hoist_print_field", 8},
+		{"ctor_cache_basic", 8}, {"ctor_cache_marked", 8},
 	} {
 		t.Run(tc.file+fmt.Sprint(tc.mask), func(t *testing.T) {
 			source, err := os.ReadFile("testdata/semantic/" + tc.file + ".lua")
@@ -174,6 +175,9 @@ func TestSafePassesDoNotTransformEscapes(t *testing.T) {
 		"ctor_hoist_rawequal", "ctor_hoist_eq", "ctor_hoist_alias", "ctor_hoist_call",
 		"ctor_hoist_store", "ctor_hoist_closure", "ctor_hoist_mutate", "ctor_hoist_in_if",
 		"ctor_hoist_hash", "ctor_hoist_method",
+		"ctor_cache_once", "ctor_cache_unmerged", "ctor_cache_call", "ctor_cache_alias",
+		"ctor_cache_eq", "ctor_cache_rawequal", "ctor_cache_store", "ctor_cache_closure",
+		"ctor_cache_mutate", "ctor_cache_in_if", "ctor_cache_hash", "ctor_cache_method",
 	}
 	for _, file := range files {
 		t.Run(file, func(t *testing.T) {

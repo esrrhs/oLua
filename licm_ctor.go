@@ -134,7 +134,23 @@ func loopCtorHoistable(name string, ctor *ast.TableConstructor, body []ast.Stmt,
 	if root == nil {
 		return false
 	}
-	p := &ctorProof{root: root, name: name, env: map[string]*ctorShape{name: root}}
+	return loopCtorPrivate(name, root, ctor, body, ctorIdx, tailExprs)
+}
+
+// loopCtorPrivate reports whether the loop-local table at body[ctorIdx] stays
+// private, immutable, and free of alias or identity use in the rest of the loop.
+func loopCtorPrivate(name string, root *ctorShape, ctorExpr ast.Expr, body []ast.Stmt, ctorIdx int, tailExprs []ast.Expr) bool {
+	if root == nil || !root.isTable() {
+		return false
+	}
+	p := &ctorProof{root: root, name: name, env: map[string]*ctorShape{}}
+	if ctorExpr != nil {
+		p.analyze(ctorExpr)
+		if p.failed {
+			return false
+		}
+	}
+	p.env[name] = root
 	for _, stmt := range body[ctorIdx+1:] {
 		p.walkStmt(stmt)
 		if p.failed {
@@ -183,12 +199,17 @@ func (p *ctorProof) analyze(e ast.Expr) *ctorShape {
 		p.analyze(v.Key)
 		key, ok := v.Key.(*ast.ConstString)
 		if !ok {
-			if p.isTable(obj) {
+			if obj != nil {
 				p.fail()
 			}
 			return nil
 		}
-		if obj == nil || obj.fields == nil {
+		if obj == nil {
+			return nil
+		}
+		if obj.fields == nil {
+			// A field of this private table is being used as a table.
+			p.fail()
 			return nil
 		}
 		return obj.fields[key.Value]

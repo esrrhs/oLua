@@ -70,6 +70,16 @@ field reads of that root in the loop are then cached with threshold 1. Merged
 by field writes is not hoisted unless `-opt_table_constructor` has already
 merged them. Constructors inside `if`/nested blocks are not hoisted.
 
+If a loop-local constructor cannot be hoisted — usually because field values
+depend on the iterator or other non-literals — but the table stays private and
+immutable after construction, `-opt_licm` caches its static dotted scalar field
+reads after the constructor, still inside the loop. This uses the same threshold
+2 as outer LICM/access; a single source read is not cached. Literal constructors
+that can be hoisted still use the existing threshold-1 path. Store, call,
+method, capture, alias, identity/`rawequal`/`==`, `#`, later writes, and
+constructors inside `if` are skipped. An unmerged `local t={}` plus later writes
+is not cached.
+
 ### Table constructors
 
 `-opt_table_constructor` merges only adjacent, standalone, literal-only writes
